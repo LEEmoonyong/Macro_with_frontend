@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macro_with_frontend</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1 class="logo"><span class="logo-m">M</span>acro</h1>
+        <span class="subtitle logo-sub">MACROECONOMIC ANALYSIS</span>
+      </div>
+      <div class="header-right">
+        <a href="#/screener" id="screener-link" class="header-link">Screener</a>
+        <div class="stock-search">
+          <input type="text" id="stock-input" placeholder="티커 검색 (예: AAPL)" autocomplete="off" />
+          <button id="stock-search-btn">검색</button>
+        </div>
+        <button id="refresh-btn" class="icon-btn" title="최신 데이터 새로고침" aria-label="새로고침">🔄</button>
+        <button id="settings-btn" class="icon-btn" title="API 키 설정" aria-label="설정">⚙️</button>
+        <button id="theme-toggle" class="icon-btn" title="다크모드 전환">🌓</button>
+      </div>
+    </div>
+    <div class="nav-wrapper">
+      <button class="nav-arrow nav-arrow-left" id="nav-arrow-left" aria-label="왼쪽으로">‹</button>
+      <nav class="main-nav" id="main-nav">
+        <!-- 카테고리 메뉴는 main.js가 동적 생성 -->
+      </nav>
+      <button class="nav-arrow nav-arrow-right" id="nav-arrow-right" aria-label="오른쪽으로">›</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- 홈/인디케이터/종목 뷰가 여기에 렌더링됨 -->
+    <section id="home-view" class="view active">
+      <div class="quick-grid" id="quick-grid">
+        <!-- 빠른 요약 카드 -->
+      </div>
+
+      <!-- 관심종목 (없으면 숨김) -->
+      <div class="dashboard-section" id="watchlist-section" style="display:none">
+        <h3>★ 관심종목</h3>
+        <div class="index-ticker-row" id="watchlist-grid"></div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>미국 주요 지수</h3>
+        <div class="index-ticker-row" id="index-ticker-row"></div>
+        <p class="dash-note" id="index-delay-note">데이터 로딩 중…</p>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>섹터 히트맵 <span class="dash-sub">(1일 등락률)</span></h3>
+        <div class="sector-heatmap" id="sector-heatmap-wrap"></div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>Fear &amp; Greed Index</h3>
+        <div class="fear-greed-panel" id="fear-greed-panel">
+          <p class="dash-loading">로딩 중…</p>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>일일 경제지표</h3>
+        <div class="dash-card wide macro-combo-card">
+          <canvas id="dash-daily-macro"></canvas>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>이번 주 실적 발표</h3>
+        <div id="earnings-week-wrap">
+          <p class="dash-loading">로딩 중…</p>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>경제 지표 발표 캘린더</h3>
+        <div id="econ-calendar-wrap">
+          <p class="dash-loading">로딩 중…</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="indicator-view" class="view">
+      <div class="indicator-header">
+        <div>
+          <div class="breadcrumb" id="ind-breadcrumb"></div>
+          <h2 id="ind-title">—</h2>
+          <p class="ind-desc" id="ind-desc"></p>
+        </div>
+        <div class="ind-stats" id="ind-stats">
+          <!-- 최신 값/변동률 카드 -->
+        </div>
+      </div>
+
+      <div class="chart-toolbar">
+        <div class="range-group" id="range-group">
+          <button data-range="1Y">1Y</button>
+          <button data-range="3Y">3Y</button>
+          <button data-range="5Y" class="active">5Y</button>
+          <button data-range="10Y">10Y</button>
+          <button data-range="20Y">20Y</button>
+          <button data-range="MAX">MAX</button>
+        </div>
+        <div class="opt-group">
+          <label><input type="checkbox" id="opt-recession" checked /> 침체기 음영</label>
+          <label><input type="checkbox" id="opt-log" /> 로그 스케일</label>
+          <label><input type="checkbox" id="opt-yoy" /> YoY 변환</label>
+        </div>
+        <div class="compare-group">
+          <input list="compare-list" id="compare-input" class="compare-input" placeholder="+ 비교 지표 검색…" autocomplete="off" />
+          <datalist id="compare-list"></datalist>
+          <button id="compare-clear" class="btn-mini" style="display:none">비교 해제</button>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="main-chart"></canvas>
+      </div>
+
+      <div class="card macro-guide-card" id="macro-guide-card" style="display:none">
+        <h4>지표 설명</h4>
+        <p class="macro-guide-title" id="macro-guide-title"></p>
+        <div class="macro-guide-sections" id="macro-guide-sections"></div>
+      </div>
+
+      <div class="indicator-body">
+        <div class="card">
+          <h4>최근 12개 관측치</h4>
+          <table class="data-table" id="data-table">
+            <thead><tr><th>날짜</th><th>값</th><th>전기 대비</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h4>메타 정보</h4>
+          <dl class="meta-list" id="meta-list"></dl>
+          <a class="fred-link" id="fred-link" href="#" target="_blank" rel="noopener">FRED에서 원본 보기 ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="stock-view" class="view">
+      <div class="indicator-header">
+        <div>
+          <div class="breadcrumb">종목 검색</div>
+          <h2 id="stk-title">—</h2>
+          <p class="ind-desc" id="stk-desc"></p>
+        </div>
+        <div class="stk-header-right">
+          <button id="stk-watch-btn" class="btn-watch">☆ 관심</button>
+          <div class="ind-stats" id="stk-stats"></div>
+        </div>
+      </div>
+
+      <div class="chart-toolbar">
+        <div class="range-group" id="stk-range-group">
+          <button data-range="1mo">1M</button>
+          <button data-range="3mo">3M</button>
+          <button data-range="6mo">6M</button>
+          <button data-range="1y" class="active">1Y</button>
+          <button data-range="5y">5Y</button>
+          <button data-range="10y">10Y</button>
+          <button data-range="max">MAX</button>
+        </div>
+        <div class="opt-group" id="stk-tech-group">
+          <label><input type="checkbox" id="opt-sma20" /> <span class="tech-dot" style="background:#f59e0b"></span>SMA20</label>
+          <label><input type="checkbox" id="opt-sma50" /> <span class="tech-dot" style="background:#7c3aed"></span>SMA50</label>
+          <label><input type="checkbox" id="opt-sma200" /> <span class="tech-dot" style="background:#16a34a"></span>SMA200</label>
+          <label><input type="checkbox" id="opt-volume" /> 거래량</label>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="stock-chart"></canvas>
+      </div>
+
+      <!-- Finviz-스타일 주요 지표 그리드 -->
+      <div class="card finviz-card" id="stk-metrics-card" style="display:none">
+        <div id="stk-profile" class="stk-profile"></div>
+        <div id="stk-metrics-grid" class="finviz-grid"></div>
+      </div>
+
+      <!-- 실적 막대 차트 (Annual / Quarterly) -->
+      <div class="card finviz-card" id="stk-fin-card" style="display:none">
+        <div class="fin-toolbar">
+          <h4>실적 (Financials)</h4>
+          <div class="range-group" id="stk-fin-tf">
+            <button data-tf="annual" class="active">Annual</button>
+            <button data-tf="quarterly">Quarterly</button>
+          </div>
+        </div>
+        <div class="fin-charts">
+          <div class="fin-chart">
+            <div class="fin-chart-title">매출 (Revenue)</div>
+            <div class="fin-chart-body"><canvas id="stk-rev-chart"></canvas></div>
+          </div>
+          <div class="fin-chart">
+            <div class="fin-chart-title">순이익 (Net Income)</div>
+            <div class="fin-chart-body"><canvas id="stk-ni-chart"></canvas></div>
+          </div>
+          <div class="fin-chart">
+            <div class="fin-chart-title">EPS</div>
+            <div class="fin-chart-body"><canvas id="stk-eps-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="indicator-body">
+        <div class="card">
+          <h4>기본 정보</h4>
+          <dl class="meta-list" id="stk-meta"></dl>
+          <div id="stk-about" class="stk-about" style="display:none">
+            <h5>기업 소개</h5>
+            <p class="stk-about-text"></p>
+            <a class="stk-about-link" target="_blank" rel="noopener" style="display:none">Wikipedia ↗</a>
+          </div>
+        </div>
+        <div class="card">
+          <h4>최근 가격 (10일)</h4>
+          <table class="data-table" id="stk-table">
+            <thead><tr><th>날짜</th><th>종가</th><th>변동 %</th><th>거래량</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 사업 설명 -->
+      <div class="card" id="stk-summary-card" style="display:none; margin-top: 16px;">
+        <h4>사업 개요</h4>
+        <p id="stk-summary-text" class="stk-summary"></p>
+      </div>
+
+      <!-- 종목 뉴스 -->
+      <div class="card" id="stk-news-card" style="display:none; margin-top: 16px;">
+        <h4>최근 뉴스</h4>
+        <div id="stk-news-list" class="news-list"></div>
+      </div>
+    </section>
+
+    <section id="screener-view" class="view">
+      <!-- 스크리너 UI는 screener.js가 동적 생성 -->
+    </section>
+
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <span>데이터 로딩 중…</span>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- ===== 설정 모달 (FRED · Finnhub API 키) ===== -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>설정 — API 키</h3>
+          <button class="modal-close" id="settings-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-desc">
+            금리·물가·고용 등 <strong>경제지표</strong>를 보려면
+            <a href="https://fredaccount.stlouisfed.org/apikeys" target="_blank" rel="noopener">FRED 무료 키</a>가 필요합니다.
+          </p>
+          <div class="modal-field">
+            <label for="fred-key-input">FRED API 키</label>
+            <input type="text" id="fred-key-input" placeholder="영문 소문자·숫자 32자" autocomplete="off" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn-secondary" id="fred-key-clear">삭제</button>
+            <button class="btn-primary" id="fred-key-save">저장</button>
+          </div>
+          <p class="modal-note">
+            ⓘ FRED 요청은 공개 CORS 프록시(allorigins 등)를 거치므로 키가 프록시에 전달됩니다.
+          </p>
+          <hr>
+          <p class="modal-desc">
+            P/E, EPS, 마진, 배당, 실적 등 <strong>상세 펀더멘털 데이터</strong>를 보려면
+            <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub 무료 키</a>가 필요합니다.
+          </p>
+          <ol class="modal-steps">
+            <li><a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a> 가입 (이메일만)</li>
+            <li>대시보드에서 <strong>API Key</strong> 복사</li>
+            <li>아래에 붙여넣고 저장</li>
+          </ol>
+          <div class="modal-field">
+            <label for="finnhub-key-input">Finnhub API 키</label>
+            <input type="text" id="finnhub-key-input" placeholder="d0xxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+          </div>
+          <div class="modal-actions">
+            <button class="btn-secondary" id="finnhub-key-clear">삭제</button>
+            <button class="btn-primary" id="finnhub-key-save">저장</button>
+          </div>
+          <p class="modal-note">
+            ⓘ 두 키 모두 이 브라우저의 localStorage에만 저장됩니다.<br>
+            무료 한도: 60req/분, ~월 8.6만 요청.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <span>Data: Federal Reserve Economic Data (FRED), Yahoo Finance · 본 데이터는 정보 제공 목적으로만 사용됩니다.</span>
+  </footer>
+
+  <!-- 데이터/유틸 모듈 (의존성 없음) -->
+  <script src="js/macro-data.js"></script>
+  <script src="js/macro-guides.js"></script>
+  <script src="js/symbol-db.js"></script>
+  <script src="js/fred-api.js"></script>
+  <script src="js/chart-renderer.js"></script>
+  <script src="js/stock-search.js"></script>
+  <script src="js/finnhub-api.js"></script>
+
+  <!-- 홈 섹션 모듈 -->
+  <script src="js/home-dashboard.js"></script>
+  <script src="js/econ-calendar.js"></script>
+  <script src="js/sector-heatmap.js"></script>
+  <script src="js/earnings-week.js"></script>
+  <script src="js/watchlist.js"></script>
+
+  <!-- 뷰 모듈 (window.IndicatorView, StockView, SearchAutoComplete, SettingsModal) -->
+  <script src="js/search-autocomplete.js"></script>
+  <script src="js/settings-modal.js"></script>
+  <script src="js/indicator-view.js"></script>
+  <script src="js/stock-view.js"></script>
+
+  <!-- 스크리너 (내장 데이터 + 펀더멘털 + 모듈) -->
+  <script src="js/screener-data.js"></script>
+  <script src="js/screener-fund.js"></script>
+  <script src="js/screener.js"></script>
+
+  <!-- Main: 라우팅·메뉴·홈·초기화 -->
+  <script src="js/main.js"></script>
+</body>
+</html>
